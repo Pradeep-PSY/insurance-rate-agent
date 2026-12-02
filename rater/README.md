@@ -23,6 +23,35 @@ python3 -m pytest -q
 
 From Python: `from raterkit import resolve; result = resolve(facts_dict)`.
 
+## Extract facts from a policy PDF
+
+`extractor.py` reads each PDF page with `pdfplumber`; pages without a usable text layer are rendered
+at 130 dpi and sent to the configured vision-capable LLM. It returns `facts`, page-level `evidence`,
+and `flags`. It does not import `raterkit` or calculate rates/business type.
+
+Configure a LiteLLM-supported provider and model through environment variables (credentials are
+never stored in the source):
+
+```bash
+export EXTRACTOR_LLM_PROVIDER=openai
+export EXTRACTOR_LLM_MODEL=<provider-model-name>
+export EXTRACTOR_LLM_API_KEY=<provider-api-key>
+# Optional for OpenAI-compatible endpoints:
+export EXTRACTOR_LLM_BASE_URL=<provider-base-url>
+```
+
+```python
+from extractor import extract_policy
+from raterkit import resolve
+
+extraction = extract_policy("path/to/policy.pdf")
+result = resolve(extraction["facts"])
+```
+
+The four real-provider tests run when `EXTRACTOR_LLM_API_KEY` and the corresponding policy PDFs
+are available. By default they look for PDFs named after the sample JSON files in `samples/`;
+override each path with `EXTRACTOR_SAMPLE_<SAMPLE_NAME>_PDF`.
+
 ## What the four samples give
 
 | Sample | Status | Result |

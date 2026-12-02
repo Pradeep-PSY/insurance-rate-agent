@@ -1,3 +1,7 @@
 openpyxl
 pyyaml
 pytest
+litellm
+pdfplumber
+pydantic>=2
+PyMuPDF
