@@ -1,0 +1,358 @@
+{
+ "source_file": "hdfc_ergo_Pvt_Car_Grid_Feb25.pdf",
+ "effective_from": "2025-02-01",
+ "pages": 2,
+ "slabs": [
+  "<10k",
+  ">10-50k",
+  ">50k-1L",
+  ">1L-2L",
+  ">2L"
+ ],
+ "slab_basis": "Slab will be calculated basis comprehensive + SAOD GWP on PVT CAR (SATP premium is excluded for slab achievement)",
+ "footnotes": [
+  "*Non Petrol includes Diesel, CNG, LPG",
+  "#New Business will be considered as NCB",
+  "# EV and Hybrid is to be considered in Petrol Grid"
+ ],
+ "tables": {
+  "1": {
+   "package": {
+    "petrol": [
+     17.5,
+     19.5,
+     21,
+     23,
+     25
+    ],
+    "non_petrol_ncb": [
+     17.5,
+     19.5,
+     21,
+     23,
+     25
+    ],
+    "non_petrol_nncb": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   "saod": {
+    "petrol": [
+     17.5,
+     19.5,
+     21,
+     23,
+     25
+    ],
+    "non_petrol_ncb": [
+     15,
+     16,
+     17,
+     18,
+     20
+    ],
+    "non_petrol_nncb": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  "2": {
+   "package": {
+    "petrol": [
+     15,
+     17.5,
+     20,
+     22,
+     23
+    ],
+    "non_petrol_ncb": [
+     15,
+     17.5,
+     20,
+     22,
+     23
+    ],
+    "non_petrol_nncb": [
+     10,
+     10,
+     12,
+     12,
+     12.5
+    ]
+   },
+   "saod": {
+    "petrol": [
+     15,
+     17.5,
+     20,
+     22,
+     23
+    ],
+    "non_petrol_ncb": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ],
+    "non_petrol_nncb": [
+     10,
+     10,
+     10,
+     10.5,
+     10.5
+    ]
+   }
+  }
+ },
+ "state_zone": [
+  {
+   "grid_label": "Rest of Assam",
+   "state": "ASSAM",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "KAMRUP",
+   "state": "ASSAM",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Nagaon",
+   "state": "ASSAM",
+   "zone": 2,
+   "page": 1
+  },
+  {
+   "grid_label": "Bihar",
+   "state": "BIHAR",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Jharkhand",
+   "state": "JHARKHAND",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "West Bengal",
+   "state": "WEST BENGAL",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Arunachal Pradesh",
+   "state": "Arunachal Pradesh",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Chhattisgarh",
+   "state": "Chhattisgarh",
+   "zone": 2,
+   "page": 1
+  },
+  {
+   "grid_label": "Manipur",
+   "state": "Manipur",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Meghalaya",
+   "state": "Meghalaya",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Mizoram",
+   "state": "Mizoram",
+   "zone": 2,
+   "page": 1
+  },
+  {
+   "grid_label": "Nagaland",
+   "state": "Nagaland",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Odisha",
+   "state": "Odisha",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Sikkim",
+   "state": "Sikkim",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Tripura",
+   "state": "Tripura",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "ANDHRA PRADESH",
+   "state": "ANDHRA PRADESH",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "BANGALORE",
+   "state": "KARNATAKA",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Rest of Karnataka",
+   "state": "KARNATAKA",
+   "zone": 2,
+   "page": 1
+  },
+  {
+   "grid_label": "ANDAMANS",
+   "state": "TAMIL NADU",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Rest of Tamil Nadu",
+   "state": "TAMIL NADU",
+   "zone": 2,
+   "page": 1
+  },
+  {
+   "grid_label": "Kerala",
+   "state": "Kerala",
+   "zone": 2,
+   "page": 1
+  },
+  {
+   "grid_label": "Telangana",
+   "state": "Telangana",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "GOA",
+   "state": "GOA",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "AHMEDABAD",
+   "state": "GUJARAT",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "DADRA & NAGAR HAVELI",
+   "state": "GUJARAT",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "DAMAN",
+   "state": "GUJARAT",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "VADODARA",
+   "state": "GUJARAT",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Rest of Gujarat",
+   "state": "GUJARAT",
+   "zone": 2,
+   "page": 1
+  },
+  {
+   "grid_label": "Maharashtra",
+   "state": "MAHARASHTRA",
+   "zone": 1,
+   "page": 1
+  },
+  {
+   "grid_label": "Haryana",
+   "state": "Haryana",
+   "zone": 2,
+   "page": 2
+  },
+  {
+   "grid_label": "Himachal Pradesh",
+   "state": "Himachal Pradesh",
+   "zone": 2,
+   "page": 2
+  },
+  {
+   "grid_label": "Punjab",
+   "state": "Punjab",
+   "zone": 2,
+   "page": 2
+  },
+  {
+   "grid_label": "Uttar Pradesh",
+   "state": "Uttar Pradesh",
+   "zone": 2,
+   "page": 2
+  },
+  {
+   "grid_label": "Uttarakhand",
+   "state": "Uttarakhand",
+   "zone": 2,
+   "page": 2
+  },
+  {
+   "grid_label": "J&K",
+   "state": "J&K",
+   "zone": 2,
+   "page": 2
+  },
+  {
+   "grid_label": "NCR",
+   "state": "NCR",
+   "zone": 2,
+   "page": 2
+  },
+  {
+   "grid_label": "Delhi",
+   "state": "Delhi",
+   "zone": 1,
+   "page": 2
+  },
+  {
+   "grid_label": "Chandigarh",
+   "state": "Chandigarh",
+   "zone": 2,
+   "page": 2
+  },
+  {
+   "grid_label": "Madhya Pradesh",
+   "state": "Madhya Pradesh",
+   "zone": 2,
+   "page": 2
+  },
+  {
+   "grid_label": "Rajasthan",
+   "state": "Rajasthan",
+   "zone": 2,
+   "page": 2
+  }
+ ]
+}

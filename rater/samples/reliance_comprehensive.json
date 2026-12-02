@@ -1,0 +1,31 @@
+{
+  "insurer": "Reliance General Insurance Company Limited",
+  "previous_insurer": "Reliance General Insurance Company Ltd",
+  "vehicle_class": "private_car",
+  "policy_type": "Reliance Private Car Package Policy",
+  "make": "Renault",
+  "model": "KWID 1.0 RXT O",
+  "fuel": null,
+  "registration_number": "UP18CS5830",
+  "rto_location": "UTTAR PRADESH - Noida",
+  "cc": 999,
+  "mfg_year": 2020,
+  "reg_year": null,
+  "policy_start": "2025-12-23",
+  "ncb_percent": 25,
+  "addons": [
+    "Nil Depreciation",
+    "Consumable Expenses",
+    "Engine Protector",
+    "Loss of Personal Belongings",
+    "Key Protect cover",
+    "Emergency Medical Assistance",
+    "Assistance cover - 24/7 RSA"
+  ],
+  "premium": {
+    "od_net": 4714.0,
+    "tp_net": 2519.0,
+    "igst": 1302.0,
+    "final": 8535.0
+  }
+}

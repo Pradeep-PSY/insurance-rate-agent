@@ -1,0 +1,5 @@
+# insurer key -> supplied grid file (relative to the project root). Add one line per new insurer + an adapter.
+go_digit:  raters/go_digit_Large_Insurance_Brokers_Mar26.xlsx
+tata_aig:  raters/tata_aig_Standard_Grid_Mar26.xlsx
+reliance:  raters/reliance_Broking_Premier_FEB26_Grid.xlsx
+hdfc_ergo: raters/hdfc_ergo_Pvt_Car_Grid_Feb25.pdf

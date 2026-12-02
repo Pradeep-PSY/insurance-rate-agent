@@ -1,0 +1,23 @@
+# Reliance 'RTO List' gives each RTO a Region_City (73 labels). The private-car grid has only 15 rows
+# ('RTO region' in 'PRIVATE CAR COMP, SAOD & STP'!B3:B17). The workbook does NOT say which Region_City belongs to
+# which grid row, so this table is ours.
+#   basis: exact    -> the Region_City name appears in the grid row label
+#   basis: inferred -> geographic judgement; REVIEW before trusting
+# Region_Cities not listed here (Chandigarh, Dehradun, Uttarakhand, Pondicherry) have no obvious grid row;
+# the adapter reports them as unsupported instead of guessing.
+rows:
+  "Mumbai, Pune, Goa":        {Mumbai: exact, Pune: exact, Goa: exact}
+  "Rest Of Maharashtra":      {Rom: inferred, Nagpur: inferred, Nashik: inferred, Kolhapur: inferred, Solapur: inferred, Ahmednagar: inferred, Aurangabad: inferred}
+  "Gujrat":                   {"Guj 1": inferred, Ahmedabad: inferred, Surat: inferred, Vadodara: inferred, Rajkot: inferred, Jamnagar: inferred, Gandhidham: inferred, Vapi: inferred}
+  "Madhya Pradesh":           {"Madhya Pradesh": exact}
+  "Banglore, Hyderabad":      {Bangalore: exact, Hyderabad: exact}
+  "rest of KA,TS,AP":         {Karnataka: inferred, Mysore: inferred, Mangalore: inferred, Telangana: inferred, "Andhra Pradesh": inferred}
+  "Kerala":                   {Kerala: exact, Cochin: inferred, Calicut: inferred, Thiruvananthapuram: inferred}
+  "TamilNadu":                {Tamilnadu: exact, Chennai: inferred, Coimbatore: inferred, Madurai: inferred, Erode: inferred}
+  "Delhi":                    {Delhi: exact}
+  "Punjab, HP , JK":          {Punjab: exact, "Hp And Jammu": inferred, Jammu: inferred, Srinagar: inferred, Shimla: inferred, Amritsar: inferred, Ludhiana: inferred, Ladakh: inferred}
+  "UP, Haryana , Rajasthan":  {Up1: inferred, Up2: inferred, Lucknow: inferred, Varanasi: inferred, Haryana: exact, Rajasthan: exact, Jaipur: inferred}
+  "NE , Odisha, Chhattisgarh": {"North East": inferred, Odisha: exact, Chhattisgarh: exact, Agartala: inferred, Aizwal: inferred, Guwahati: inferred, Bhubaneshwar: inferred, Cuttack: inferred, Rourkela: inferred}
+  "Bihar , Jharkhand":        {Bihar: exact, Jharkhand: exact, Patna: inferred, Ranchi: inferred, Jamshedpur: inferred}
+  "Kolkata":                  {Kolkata: exact}
+  "West Bengal":              {"West Bengal": exact, Siliguri: inferred}

@@ -1,0 +1,31 @@
+{
+  "insurer": "HDFC ERGO General Insurance Company Limited",
+  "previous_insurer": "TATA AIG GENERAL INSURANCE CO.LTD.",
+  "vehicle_class": "private_car",
+  "policy_type": "Private Car Comprehensive Policy",
+  "make": "Mahindra",
+  "model": "BOLERO NEO-N10 (R)",
+  "fuel": null,
+  "registration_number": "HR-26-FB-8239",
+  "rto_location": "GURGAON",
+  "cc": 1493,
+  "mfg_year": 2023,
+  "reg_year": null,
+  "policy_start": "2026-03-29",
+  "ncb_percent": 35,
+  "addons": [
+    "Zero Depreciation",
+    "Engine and Gear box Protection",
+    "Cost of Consumables",
+    "Return to Invoice",
+    "Emergency Assistance Wider",
+    "Loss of Personal Belonging",
+    "Enhanced Roadside Assistance Cover"
+  ],
+  "premium": {
+    "od_net": 8053.0,
+    "tp_net": 3816.0,
+    "igst": 2136.0,
+    "final": 14005.0
+  }
+}

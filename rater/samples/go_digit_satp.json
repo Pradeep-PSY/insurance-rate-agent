@@ -1,0 +1,22 @@
+{
+  "insurer": "Go Digit General Insurance Ltd",
+  "previous_insurer": "Go Digit General Insurance Limited",
+  "vehicle_class": "private_car",
+  "policy_type": "Digit Private Car Liability Only Policy",
+  "make": "Hyundai",
+  "model": "Santro New / 1.1 MT Corporate",
+  "fuel": "Petrol",
+  "registration_number": "UP78FZ1372",
+  "rto_location": "Kanpur Nagar",
+  "cc": 1086,
+  "mfg_year": "0001-01-01",
+  "reg_year": 2019,
+  "policy_start": "2026-03-25",
+  "ncb_percent": null,
+  "premium": {
+    "od": "not_applicable",
+    "tp_net": 3466.0,
+    "gst": 623.88,
+    "final": 4089.88
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "insurer": "Tata AIG General Insurance Company Limited",
+  "previous_insurer": "TATA AIG GENERAL INSURANCE CO.LTD.",
+  "vehicle_class": "private_car",
+  "policy_type": "Auto Secure - Liability Only Policy",
+  "make": "Maruti",
+  "model": "Zen Estilo LXI CNG",
+  "fuel": "CNG",
+  "registration_number": "DL 9C AB 2893",
+  "rto_location": "DELHI",
+  "cc": 998,
+  "mfg_year": 2011,
+  "reg_year": 2011,
+  "policy_start": "2026-04-01",
+  "ncb_percent": null,
+  "premium": { "tp_net": 2154.0, "igst": 388.0, "final": 2542.0 }
+}
