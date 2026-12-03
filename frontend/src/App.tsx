@@ -20,6 +20,7 @@ import {
   LockKeyhole,
   LogOut,
   Moon,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -993,6 +994,8 @@ function AnalysisPage() {
   const [overrideFuel, setOverrideFuel] = useState("");
   const [rerunning, setRerunning] = useState(false);
   const [rerunError, setRerunError] = useState("");
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState("");
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
 
@@ -1017,21 +1020,26 @@ function AnalysisPage() {
   }, [id]);
 
   useEffect(() => {
+    setLoading(true);
+    setAnalysis(null);
+    void loadAnalysis();
+  }, [loadAnalysis]);
+
+  useEffect(() => {
+    if (analysis?.status !== "processing") return;
     let active = true;
     let timer: number | undefined;
     async function poll() {
       const data = await loadAnalysis();
-      if (!active) return;
-      if (data?.status === "processing") timer = window.setTimeout(poll, 2000);
+      if (active && data?.status === "processing")
+        timer = window.setTimeout(poll, 2000);
     }
-    setLoading(true);
-    setAnalysis(null);
-    void poll();
+    timer = window.setTimeout(poll, 2000);
     return () => {
       active = false;
       if (timer) window.clearTimeout(timer);
     };
-  }, [loadAnalysis]);
+  }, [analysis?.status, loadAnalysis]);
 
   useEffect(() => {
     let active = true;
@@ -1083,6 +1091,33 @@ function AnalysisPage() {
       );
     } finally {
       setRerunning(false);
+    }
+  }
+
+  async function retryAnalysis() {
+    if (!analysis || retrying) return;
+    setRetrying(true);
+    setRetryError("");
+    try {
+      await apiRequest(`/analyses/${encodeURIComponent(id)}/retry`, {
+        method: "POST",
+      });
+      setAnalysis({
+        ...analysis,
+        status: "processing",
+        facts: null,
+        evidence: null,
+        flags: null,
+        result: null,
+        error: null,
+      });
+      await loadAnalysis();
+    } catch (reason) {
+      setRetryError(
+        reason instanceof Error ? reason.message : "Couldn't retry this analysis.",
+      );
+    } finally {
+      setRetrying(false);
     }
   }
 
@@ -1181,6 +1216,24 @@ function AnalysisPage() {
               {analysis.error ||
                 "Something went wrong while reading this policy."}
             </p>
+            <button
+              className="button button-primary retry-analysis-button"
+              type="button"
+              disabled={retrying}
+              onClick={() => void retryAnalysis()}
+            >
+              {retrying ? (
+                <LoaderCircle className="spin" size={15} />
+              ) : (
+                <RotateCcw size={15} />
+              )}
+              {retrying ? "Retrying…" : "Retry analysis"}
+            </button>
+            {retryError && (
+              <p className="retry-analysis-error" role="alert">
+                {retryError}
+              </p>
+            )}
           </div>
         </div>
       ) : result &&

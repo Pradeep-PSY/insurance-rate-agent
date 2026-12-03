@@ -17,7 +17,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -254,6 +254,47 @@ def create_app(*, check_storage: bool = True) -> FastAPI:
             "created_at": analysis.created_at,
             "updated_at": analysis.updated_at,
         }
+
+    @application.post("/analyses/{analysis_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+    def retry_analysis(
+        analysis_id: str,
+        background_tasks: BackgroundTasks,
+        db: Session = Depends(get_db),
+        user: User = Depends(current_user),
+    ):
+        analysis = owned_analysis(analysis_id, user, db)
+        if analysis.status != "failed":
+            raise HTTPException(
+                status_code=409,
+                detail="Only failed analyses can be retried.",
+            )
+
+        updated = db.execute(
+            update(Analysis)
+            .where(
+                Analysis.id == analysis_id,
+                Analysis.user_id == user.id,
+                Analysis.status == "failed",
+            )
+            .values(
+                status="processing",
+                facts=None,
+                evidence=None,
+                flags=None,
+                result=None,
+                error=None,
+                updated_at=utc_now(),
+            )
+        )
+        if updated.rowcount != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Analysis is no longer available for retry.",
+            )
+        db.commit()
+        background_tasks.add_task(process_analysis, analysis_id)
+        return {"analysis_id": analysis_id, "status": "processing"}
 
     @application.get("/analyses/{analysis_id}/pdf")
     def download_analysis_pdf(

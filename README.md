@@ -68,6 +68,8 @@ set the backend `FRONTEND_ORIGIN` to this origin for credentialed CORS.
 - `POST /analyses` accepts a PDF multipart upload; processing runs in a FastAPI background task.
 - `GET /analyses`, `GET /analyses/{id}`, and `GET /analyses/{id}/pdf` expose only the current
   user's records and original PDFs.
+- `POST /analyses/{id}/retry` restarts the full extraction and rating pipeline for an owned failed
+  analysis using its stored PDF.
 - `POST /analyses/{id}/rerun` accepts fact overrides and reruns the resolver without calling the LLM.
 
 Sessions are signed JWTs in HttpOnly, SameSite=Lax cookies with a seven-day expiry. Configure

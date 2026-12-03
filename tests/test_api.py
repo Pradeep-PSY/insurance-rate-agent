@@ -167,6 +167,68 @@ def test_pipeline_exception_marks_analysis_failed(client, monkeypatch):
     assert detail["status"] == "failed"
     assert "sample extraction failure" in detail["error"]
 
+    extraction = {
+        "facts": {"insurer": "Example Insurance"},
+        "evidence": {"insurer": {"page": 1, "text": "Example Insurance"}},
+        "flags": [],
+    }
+    expected_result = {
+        "status": "resolved",
+        "rates": {
+            "od": {"applicability": "not_applicable"},
+            "tp": {"applicability": "applicable", "percent": 12},
+        },
+        "facts": extraction["facts"],
+        "grid": {"file": "grid.xlsx", "sha256": "abc"},
+    }
+    monkeypatch.setattr(
+        pipeline,
+        "load_rater_components",
+        lambda root: (
+            lambda pdf_path: extraction,
+            lambda facts, root: expected_result,
+        ),
+    )
+
+    retry = client.post(f"/analyses/{upload.json()['analysis_id']}/retry")
+
+    assert retry.status_code == 202
+    assert retry.json() == {
+        "analysis_id": upload.json()["analysis_id"],
+        "status": "processing",
+    }
+    retried_detail = client.get(f"/analyses/{upload.json()['analysis_id']}").json()
+    assert retried_detail["status"] == "resolved"
+    assert retried_detail["facts"] == extraction["facts"]
+    assert retried_detail["evidence"] == extraction["evidence"]
+    assert retried_detail["result"] == expected_result
+    assert retried_detail["error"] is None
+
+
+def test_retry_requires_ownership_and_failed_status(client, monkeypatch):
+    import app.main as main
+    from app.database import get_session_factory
+
+    monkeypatch.setattr(main, "put_pdf", lambda key, data: None)
+    monkeypatch.setattr(main, "get_pdf", lambda key: b"%PDF-1.4 private")
+    signup(client, email="retry-owner@example.com")
+    upload = client.post(
+        "/analyses",
+        files={"pdf": ("policy.pdf", b"%PDF-1.4 private", "application/pdf")},
+    )
+    analysis_id = upload.json()["analysis_id"]
+
+    with get_session_factory()() as db:
+        analysis = db.get(Analysis, analysis_id)
+        analysis.status = "processing"
+        db.commit()
+
+    assert client.post(f"/analyses/{analysis_id}/retry").status_code == 409
+
+    client.post("/auth/logout")
+    signup(client, email="other-owner@example.com")
+    assert client.post(f"/analyses/{analysis_id}/retry").status_code == 404
+
 
 def test_upload_rejects_wrong_content_type_and_oversize(client):
     signup(client)

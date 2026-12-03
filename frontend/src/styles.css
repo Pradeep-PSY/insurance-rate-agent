@@ -239,6 +239,8 @@ h1, h2, h3, p { margin-top: 0; }
 .notice-info { color: #536e88; background: var(--blue-soft); border-color: color-mix(in srgb, var(--blue) 20%, var(--line)); }
 .notice-danger { color: var(--red); background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 20%, var(--line)); }
 .notice-danger p { color: var(--muted-strong); }
+.retry-analysis-button { margin-top: 10px; }
+.notice-danger .retry-analysis-error { margin-top: 7px; color: var(--red); }
 .processing-banner { position: relative; align-items: center; color: #486b8d; background: var(--blue-soft); border-color: color-mix(in srgb, var(--blue) 20%, var(--line)); }
 .processing-banner p { margin-top: 2px; color: var(--muted-strong); }
 .processing-pulse { width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center; color: var(--blue); background: var(--surface); border-radius: 11px; }
