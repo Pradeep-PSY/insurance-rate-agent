@@ -5,3 +5,4 @@ litellm
 pdfplumber
 pydantic>=2
 PyMuPDF
+python-dotenv

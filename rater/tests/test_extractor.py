@@ -117,6 +117,32 @@ def test_extract_policy_accepts_in_memory_pdf(tmp_path, monkeypatch):
     assert result["facts"]["insurer"] == "Example Test Insurance Ltd"
 
 
+def test_llm_config_loads_root_env_without_overriding_process_environment(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "EXTRACTOR_LLM_PROVIDER=dotenv-provider\n"
+        "EXTRACTOR_LLM_MODEL=dotenv-model\n"
+        "EXTRACTOR_LLM_API_KEY=dotenv-key\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(extractor, "PROJECT_ROOT", tmp_path)
+    for name in (
+        "EXTRACTOR_LLM_PROVIDER",
+        "EXTRACTOR_LLM_MODEL",
+        "EXTRACTOR_LLM_API_KEY",
+        "LLM_MODEL",
+        "LLM_API_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    dotenv_config = extractor._load_config()
+    assert dotenv_config.model == "dotenv-provider/dotenv-model"
+    assert dotenv_config.api_key == "dotenv-key"
+
+    monkeypatch.setenv("EXTRACTOR_LLM_API_KEY", "platform-key")
+    assert extractor._load_config().api_key == "platform-key"
+
+
 def test_invalid_mocked_response_is_retried_once(tmp_path, monkeypatch):
     pdf_path = _policy_pdf(tmp_path / "policy.pdf")
     invalid = _payload()

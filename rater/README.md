@@ -30,14 +30,19 @@ at 130 dpi and sent to the configured vision-capable LLM. It returns `facts`, pa
 and `flags`. It does not import `raterkit` or calculate rates/business type.
 
 Configure a LiteLLM-supported provider and model through environment variables (credentials are
-never stored in the source):
+never stored in the source). When run from the project, the extractor loads the root `.env` file
+itself; explicitly set operating-system/deployment environment variables take precedence. The
+general `LLM_MODEL=openai/gpt-4o-mini` and `LLM_API_KEY=...` settings from `.env` work as defaults.
+Extractor-specific settings can override them:
 
 ```bash
-export EXTRACTOR_LLM_PROVIDER=openai
-export EXTRACTOR_LLM_MODEL=<provider-model-name>
-export EXTRACTOR_LLM_API_KEY=<provider-api-key>
-# Optional for OpenAI-compatible endpoints:
-export EXTRACTOR_LLM_BASE_URL=<provider-base-url>
+LLM_MODEL=openai/gpt-4o-mini
+LLM_API_KEY=<provider-api-key>
+# Optional overrides:
+EXTRACTOR_LLM_PROVIDER=openai
+EXTRACTOR_LLM_MODEL=gpt-4o-mini
+EXTRACTOR_LLM_API_KEY=<provider-api-key>
+EXTRACTOR_LLM_BASE_URL=<provider-base-url>
 ```
 
 ```python
@@ -48,7 +53,7 @@ extraction = extract_policy("path/to/policy.pdf")
 result = resolve(extraction["facts"])
 ```
 
-The four real-provider tests run when `EXTRACTOR_LLM_API_KEY` and the corresponding policy PDFs
+The four real-provider tests run when `EXTRACTOR_LLM_API_KEY` or `LLM_API_KEY` and the corresponding policy PDFs
 are available. By default they look for PDFs named after the sample JSON files in `samples/`;
 override each path with `EXTRACTOR_SAMPLE_<SAMPLE_NAME>_PDF`.
 

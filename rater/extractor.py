@@ -11,7 +11,10 @@ from pathlib import Path
 from typing import BinaryIO, Literal
 
 import pdfplumber
+from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class ExtractionError(RuntimeError):
@@ -183,6 +186,7 @@ year. The pages are labelled with their page numbers; preserve those numbers in 
 
 
 def _load_config() -> _LLMConfig:
+    load_dotenv(PROJECT_ROOT / ".env", override=False)
     provider = os.getenv("EXTRACTOR_LLM_PROVIDER", "").strip()
     model = (
         os.getenv("EXTRACTOR_LLM_MODEL")
