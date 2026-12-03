@@ -1,6 +1,7 @@
 """Tests for policy PDF fact extraction."""
 from __future__ import annotations
 
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -101,6 +102,21 @@ def test_extract_policy_validates_mocked_structured_response(tmp_path, monkeypat
     assert "POLICY PAGE 1" in calls[0][0][1]["content"][0]["text"]
 
 
+def test_extract_policy_accepts_in_memory_pdf(tmp_path, monkeypatch):
+    pdf_path = _policy_pdf(tmp_path / "policy.pdf")
+    monkeypatch.setenv("EXTRACTOR_LLM_PROVIDER", "test-provider")
+    monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "test-model")
+    monkeypatch.setattr(
+        extractor,
+        "_call_llm",
+        lambda messages, config: json.dumps(_payload()),
+    )
+
+    result = extractor.extract(BytesIO(pdf_path.read_bytes()))
+
+    assert result["facts"]["insurer"] == "Example Test Insurance Ltd"
+
+
 def test_invalid_mocked_response_is_retried_once(tmp_path, monkeypatch):
     pdf_path = _policy_pdf(tmp_path / "policy.pdf")
     invalid = _payload()
@@ -193,8 +209,11 @@ def _expected_facts(name: str) -> dict:
 
 @pytest.mark.parametrize("name", tuple(_POLICY_TYPES))
 def test_real_policy_pdfs_when_configured(name):
-    if not os.getenv("EXTRACTOR_LLM_API_KEY"):
-        pytest.skip("Set EXTRACTOR_LLM_API_KEY to run real-provider extraction tests.")
+    if not (
+        os.getenv("EXTRACTOR_LLM_API_KEY")
+        or os.getenv("LLM_API_KEY")
+    ):
+        pytest.skip("Set LLM_API_KEY to run real-provider extraction tests.")
 
     configured_path = os.getenv(f"EXTRACTOR_SAMPLE_{name.upper()}_PDF")
     pdf_path = Path(configured_path) if configured_path else _SAMPLES_DIR / f"{name}.pdf"

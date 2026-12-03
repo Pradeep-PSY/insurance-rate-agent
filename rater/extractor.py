@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 from io import BytesIO
 from pathlib import Path
-from typing import Literal
+from typing import BinaryIO, Literal
 
 import pdfplumber
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -184,29 +184,39 @@ year. The pages are labelled with their page numbers; preserve those numbers in 
 
 def _load_config() -> _LLMConfig:
     provider = os.getenv("EXTRACTOR_LLM_PROVIDER", "").strip()
-    model = os.getenv("EXTRACTOR_LLM_MODEL", "").strip()
-    if not provider or not model:
+    model = (
+        os.getenv("EXTRACTOR_LLM_MODEL")
+        or os.getenv("LLM_MODEL", "")
+    ).strip()
+    api_key = os.getenv("EXTRACTOR_LLM_API_KEY") or os.getenv("LLM_API_KEY")
+    api_base = os.getenv("EXTRACTOR_LLM_BASE_URL") or os.getenv("LLM_API_BASE")
+    if not model:
         raise ExtractionError(
-            "Set EXTRACTOR_LLM_PROVIDER and EXTRACTOR_LLM_MODEL before extraction."
+            "Set LLM_MODEL before extraction."
         )
 
     if "/" in model:
         model_provider, model_name = model.split("/", 1)
-        if model_provider.lower() != provider.lower():
+        if provider and model_provider.lower() != provider.lower():
             raise ExtractionError(
                 "EXTRACTOR_LLM_MODEL provider prefix must match EXTRACTOR_LLM_PROVIDER."
             )
+        provider = provider or model_provider
         model = model_name
+    elif not provider:
+        raise ExtractionError(
+            "Set EXTRACTOR_LLM_PROVIDER or use a provider/model value for LLM_MODEL."
+        )
 
     return _LLMConfig(
         provider=provider,
         model=f"{provider}/{model}",
-        api_key=os.getenv("EXTRACTOR_LLM_API_KEY") or None,
-        api_base=os.getenv("EXTRACTOR_LLM_BASE_URL") or None,
+        api_key=api_key or None,
+        api_base=api_base or None,
     )
 
 
-def _read_pages(pdf_path: str | os.PathLike[str]) -> list[_Page]:
+def _read_pages(pdf_path: str | os.PathLike[str] | BinaryIO) -> list[_Page]:
     pages: list[_Page] = []
     with pdfplumber.open(pdf_path) as pdf:
         if not pdf.pages:
@@ -319,13 +329,18 @@ def _validate_response(response, page_count: int) -> ExtractionResponse:
     return result
 
 
-def extract_policy(pdf_path: str | os.PathLike[str]) -> dict:
+def extract_policy(pdf_path: str | os.PathLike[str] | BinaryIO) -> dict:
     """Read a motor-policy PDF and return resolver-ready facts, evidence, and flags."""
-    path = Path(pdf_path)
-    if not path.is_file():
-        raise FileNotFoundError(f"Policy PDF does not exist: {path}")
+    if isinstance(pdf_path, (str, os.PathLike)):
+        path = Path(pdf_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"Policy PDF does not exist: {path}")
+    elif not all(callable(getattr(pdf_path, method, None)) for method in ("read", "seek")):
+        raise TypeError("PDF input must be a filesystem path or a seekable binary stream.")
+    else:
+        pdf_path.seek(0)
     config = _load_config()
-    pages = _read_pages(path)
+    pages = _read_pages(pdf_path)
     correction = None
 
     for attempt in range(2):
@@ -341,3 +356,8 @@ def extract_policy(pdf_path: str | os.PathLike[str]) -> dict:
             correction = str(error)
 
     raise ExtractionError("Policy extraction ended without a validated response.")
+
+
+def extract(pdf_path: str | os.PathLike[str] | BinaryIO) -> dict:
+    """Compatibility entry point for the analysis pipeline."""
+    return extract_policy(pdf_path)
