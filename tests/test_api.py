@@ -17,10 +17,16 @@ def test_signup_login_me_and_logout(client):
     response = signup(client, email="  PERSON@Example.com ")
     assert response.status_code == 201
     assert response.json()["email"] == "person@example.com"
-    assert "httponly" in response.headers["set-cookie"].lower()
+    signup_cookie = response.headers["set-cookie"].lower()
+    assert "httponly" in signup_cookie
+    assert "samesite=none" in signup_cookie
+    assert "secure" in signup_cookie
     assert client.get("/auth/me").json() == response.json()
 
-    client.post("/auth/logout")
+    logout = client.post("/auth/logout")
+    logout_cookie = logout.headers["set-cookie"].lower()
+    assert "samesite=none" in logout_cookie
+    assert "secure" in logout_cookie
     assert client.get("/auth/me").status_code == 401
 
     login = client.post(
@@ -28,6 +34,9 @@ def test_signup_login_me_and_logout(client):
         json={"email": "PERSON@example.com", "password": "correct-horse"},
     )
     assert login.status_code == 200
+    login_cookie = login.headers["set-cookie"].lower()
+    assert "samesite=none" in login_cookie
+    assert "secure" in login_cookie
     assert client.get("/auth/me").json()["email"] == "person@example.com"
 
 

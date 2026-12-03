@@ -72,5 +72,6 @@ set the backend `FRONTEND_ORIGIN` to this origin for credentialed CORS.
   analysis using its stored PDF.
 - `POST /analyses/{id}/rerun` accepts fact overrides and reruns the resolver without calling the LLM.
 
-Sessions are signed JWTs in HttpOnly, SameSite=Lax cookies with a seven-day expiry. Configure
-`AUTH_SECRET` consistently across restarts. Cookies are Secure when `APP_ENV=production`.
+Sessions are signed JWTs in HttpOnly, SameSite=None, Secure cookies with a seven-day expiry.
+Configure `AUTH_SECRET` consistently across restarts. Secure cookies require the backend to be
+served over HTTPS; browsers will not send the session cookie over ordinary HTTP connections.

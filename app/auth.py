@@ -70,7 +70,7 @@ def set_session_cookie(response, user: User) -> None:
         value=create_session_token(user),
         max_age=SESSION_SECONDS,
         httponly=True,
-        secure=get_settings().secure_cookies,
-        samesite="lax",
+        secure=True,
+        samesite="none",
         path="/",
     )

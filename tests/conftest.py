@@ -27,7 +27,7 @@ def client(monkeypatch, tmp_path) -> Generator[TestClient, None, None]:
 
     application = create_app(check_storage=False)
     application.dependency_overrides[get_db] = override_get_db
-    with TestClient(application) as test_client:
+    with TestClient(application, base_url="https://testserver") as test_client:
         yield test_client
     application.dependency_overrides.clear()
     Base.metadata.drop_all(engine)

@@ -139,8 +139,8 @@ def create_app(*, check_storage: bool = True) -> FastAPI:
             key=SESSION_COOKIE,
             path="/",
             httponly=True,
-            secure=get_settings().secure_cookies,
-            samesite="lax",
+            secure=True,
+            samesite="none",
         )
         return response
 
