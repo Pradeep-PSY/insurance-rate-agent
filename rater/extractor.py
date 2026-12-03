@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import json
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -15,6 +17,11 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+logger = logging.getLogger(__name__)
+_SECRET_VALUE_PATTERN = re.compile(
+    r"""(?i)(["']?(?:api[_-]?key|authorization|access[_-]?token|password|secret)["']?\s*[:=]\s*["']?)[^"'\s,}]+"""
+)
+_MAX_DEBUG_RESPONSE_LENGTH = 20_000
 
 
 class ExtractionError(RuntimeError):
@@ -114,9 +121,11 @@ class ExtractionResponse(_Schema):
         payload["flags"] = flags
         return payload
 
+    
     @model_validator(mode="after")
     def validate_evidence_coverage(self):
         expected: set[str] = set()
+
         for field_name, value in self.facts.model_dump().items():
             if field_name == "premium":
                 expected.update(
@@ -124,18 +133,29 @@ class ExtractionResponse(_Schema):
                     for name, amount in value.items()
                     if amount is not None
                 )
+
             elif value is not None:
+                # Empty lists do not represent opted-in facts.
+                # Therefore, evidence is not mandatory for them.
+                if isinstance(value, list) and not value:
+                    continue
+
                 expected.add(field_name)
 
         allowed = set(Facts.model_fields)
-        allowed.update(f"premium.{name}" for name in Premium.model_fields)
+        allowed.update(
+            f"premium.{name}" for name in Premium.model_fields
+        )
+
         missing = expected - self.evidence.keys()
         unexpected = self.evidence.keys() - allowed
+
         if missing or unexpected:
             raise ValueError(
                 f"Evidence keys mismatch; missing={sorted(missing)}, "
                 f"unexpected={sorted(unexpected)}"
             )
+
         return self
 
 
@@ -176,8 +196,15 @@ explicitly states a new vehicle or new business; otherwise use null. List only o
 those marked No, NA, or zero. Extract GST as IGST or the total of CGST and SGST. In standalone TP,
 OD premium fields are null.
 
-For every non-null fact, provide evidence keyed by its fact name. For premium fields use keys such
-as premium.od_net. Evidence must give the 1-based page number and a short exact quotation from that
+For every non-null fact, provide evidence keyed by its fact name.
+
+For addons:
+- Include only explicitly opted-in add-ons.
+- If no add-ons are opted in, return an empty list [].
+- Empty addons lists do not require an evidence entry.
+- For non-empty addons lists, provide supporting evidence.
+For premium fields use keys such
+as premium.od_net. All premium evidence keys MUST use the "premium." prefix. Evidence must give the 1-based page number and a short exact quotation from that
 page (for scanned pages, transcribe the visible PDF text exactly). Do not cite de-identified
 placeholders such as [EMAIL REMOVED] or [PHONE REMOVED], watermarks, or advertisements. If a fact
 conflicts across pages, use the schedule value and add conflicting_<field> to flags. Add
@@ -333,6 +360,37 @@ def _validate_response(response, page_count: int) -> ExtractionResponse:
     return result
 
 
+def _validation_summary(error: Exception) -> str:
+    if isinstance(error, ValidationError):
+        issues = error.errors(include_input=False, include_context=False)
+        return json.dumps(
+            [
+                {
+                    "field": ".".join(str(part) for part in issue["loc"]),
+                    "type": issue["type"],
+                    "message": issue["msg"],
+                }
+                for issue in issues
+            ],
+            ensure_ascii=False,
+        )
+    return f"{type(error).__name__}: {str(error)[:500]}"
+
+
+def _debug_response(response) -> str:
+    if isinstance(response, str):
+        content = response
+    elif hasattr(response, "model_dump"):
+        content = json.dumps(response.model_dump(mode="json"), ensure_ascii=False, default=str)
+    else:
+        content = json.dumps(response, ensure_ascii=False, default=str)
+
+    content = _SECRET_VALUE_PATTERN.sub(r"\1[REDACTED]", content)
+    if len(content) > _MAX_DEBUG_RESPONSE_LENGTH:
+        content = content[:_MAX_DEBUG_RESPONSE_LENGTH] + "... [truncated]"
+    return content
+
+
 def extract_policy(pdf_path: str | os.PathLike[str] | BinaryIO) -> dict:
     """Read a motor-policy PDF and return resolver-ready facts, evidence, and flags."""
     if isinstance(pdf_path, (str, os.PathLike)):
@@ -353,10 +411,26 @@ def extract_policy(pdf_path: str | os.PathLike[str] | BinaryIO) -> dict:
             result = _validate_response(response, len(pages))
             return result.model_dump(mode="json")
         except (ValidationError, ValueError, TypeError, KeyError, AttributeError) as error:
-            if attempt == 1:
+            attempt_number = attempt + 1
+            summary = _validation_summary(error)
+            log_message = (
+                "LLM extraction response failed validation "
+                f"(attempt {attempt_number}/2, model={config.model}): {summary}"
+            )
+            if os.getenv("EXTRACTOR_LOG_LLM_RESPONSE", "").strip().lower() in {
+                "1",
+                "true",
+                "yes",
+                "on",
+            }:
+                log_message += f"; response={_debug_response(response)}"
+
+            if attempt_number == 2:
+                logger.error(log_message)
                 raise ExtractionError(
                     "The LLM response failed schema/evidence validation after one retry."
                 ) from error
+            logger.warning("%s; retrying once.", log_message)
             correction = str(error)
 
     raise ExtractionError("Policy extraction ended without a validated response.")

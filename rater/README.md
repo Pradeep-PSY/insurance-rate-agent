@@ -43,7 +43,15 @@ EXTRACTOR_LLM_PROVIDER=openai
 EXTRACTOR_LLM_MODEL=gpt-4o-mini
 EXTRACTOR_LLM_API_KEY=<provider-api-key>
 EXTRACTOR_LLM_BASE_URL=<provider-base-url>
+# Opt in temporarily to log invalid LLM response content (may contain policy PII):
+EXTRACTOR_LOG_LLM_RESPONSE=false
 ```
+
+Schema/evidence validation failures are logged with the provider model, retry attempt, and
+field-level validation details. To see the failed LLM response in the backend console, temporarily
+set `EXTRACTOR_LOG_LLM_RESPONSE=true` and restart the API. Response logging is off by default because
+policy output can contain personal data; disable it again after debugging. API-key/token-like fields
+in the logged response are redacted.
 
 ```python
 from extractor import extract_policy
