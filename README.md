@@ -48,6 +48,20 @@ The `Dockerfile` is for deployment, not local development. It includes the compl
 directory (including the insurer grids) and sets `RATERS_ROOT=/app/rater`. The laptop workflow above
 uses `uv run uvicorn`; no Docker Compose setup is required.
 
+## Frontend
+
+The React/Vite client is in `frontend/`. Copy `frontend/.env.example` to `frontend/.env` and set
+`VITE_API_BASE_URL` to the backend origin. Then run:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The development client runs at `http://localhost:5173`. Its API requests include the session cookie;
+set the backend `FRONTEND_ORIGIN` to this origin for credentialed CORS.
+
 ## API outline
 
 - `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`

@@ -2,6 +2,8 @@
 myenv/
 .venv/
 venv/
+node_modules/
+dist/
 
 # Local configuration
 .env
@@ -11,6 +13,7 @@ venv/
 # Python-generated files
 __pycache__/
 *.py[cod]
+*.tsbuildinfo
 
 # Test and tool caches
 .pytest_cache/
