@@ -29,29 +29,27 @@ From Python: `from raterkit import resolve; result = resolve(facts_dict)`.
 at 130 dpi and sent to the configured vision-capable LLM. It returns `facts`, page-level `evidence`,
 and `flags`. It does not import `raterkit` or calculate rates/business type.
 
-Configure a LiteLLM-supported provider and model through environment variables (credentials are
-never stored in the source). When run from the project, the extractor loads the root `.env` file
-itself; explicitly set operating-system/deployment environment variables take precedence. The
-general `LLM_MODEL=openai/gpt-4o-mini` and `LLM_API_KEY=...` settings from `.env` work as defaults.
+The extractor uses Google's Gemini SDK. Configure the Gemini API key and model through environment
+variables (credentials are never stored in the source). When run from the project, the extractor
+loads the root `.env` file itself; explicitly set operating-system/deployment environment variables
+take precedence. `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) and `GEMINI_MODEL` are the standard settings.
 Extractor-specific settings can override them:
 
 ```bash
-LLM_MODEL=openai/gpt-4o-mini
-LLM_API_KEY=<provider-api-key>
+GEMINI_MODEL=gemini-2.5-flash
+GEMINI_API_KEY=<gemini-api-key>
 # Optional overrides:
-EXTRACTOR_LLM_PROVIDER=openai
-EXTRACTOR_LLM_MODEL=gpt-4o-mini
-EXTRACTOR_LLM_API_KEY=<provider-api-key>
-EXTRACTOR_LLM_BASE_URL=<provider-base-url>
-# Opt in temporarily to log invalid LLM response content (may contain policy PII):
-EXTRACTOR_LOG_LLM_RESPONSE=false
+EXTRACTOR_LLM_MODEL=gemini-2.5-flash
+EXTRACTOR_LLM_API_KEY=<gemini-api-key>
+# Set false to disable failed-response logging (responses may contain policy PII):
+# EXTRACTOR_LOG_LLM_RESPONSE=false
 ```
 
-Schema/evidence validation failures are logged with the provider model, retry attempt, and
-field-level validation details. To see the failed LLM response in the backend console, temporarily
-set `EXTRACTOR_LOG_LLM_RESPONSE=true` and restart the API. Response logging is off by default because
-policy output can contain personal data; disable it again after debugging. API-key/token-like fields
-in the logged response are redacted.
+Gemini API exceptions are logged separately with a traceback and model/attempt details. Schema or
+evidence validation failures are logged with the validation details, traceback, and the failed Gemini
+response (truncated to 20,000 characters; API-key/token-like values are redacted). Failed-response
+logging is on by default to help diagnose extraction failures and may include policy data; set
+`EXTRACTOR_LOG_LLM_RESPONSE=false` to disable it, especially in production.
 
 ```python
 from extractor import extract_policy
@@ -61,7 +59,7 @@ extraction = extract_policy("path/to/policy.pdf")
 result = resolve(extraction["facts"])
 ```
 
-The four real-provider tests run when `EXTRACTOR_LLM_API_KEY` or `LLM_API_KEY` and the corresponding policy PDFs
+The four real-provider tests run when a Gemini API key and the corresponding policy PDFs
 are available. By default they look for PDFs named after the sample JSON files in `samples/`;
 override each path with `EXTRACTOR_SAMPLE_<SAMPLE_NAME>_PDF`.
 

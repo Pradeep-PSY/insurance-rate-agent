@@ -9,7 +9,7 @@ those facts to the existing `raterkit.resolve(facts, root)` package. The resolve
 Requirements: Python 3.12+, `uv`, PostgreSQL, and MinIO (or another S3-compatible service).
 
 1. Copy `.env.example` to `.env` and set `DATABASE_URL`, a random `AUTH_SECRET` (at least 32
-   characters), storage credentials, `LLM_API_KEY`, `LLM_MODEL`, and `FRONTEND_ORIGIN`.
+   characters), storage credentials, `GEMINI_API_KEY`, `GEMINI_MODEL`, and `FRONTEND_ORIGIN`.
 2. Start PostgreSQL and MinIO. For local MinIO, the example config uses
    `http://localhost:9000`, access key `minioadmin`, secret key `minioadmin`, and bucket `policies`.
    The application creates the bucket on startup if it does not exist.

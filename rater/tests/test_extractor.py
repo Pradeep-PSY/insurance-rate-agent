@@ -82,8 +82,7 @@ def test_extract_policy_validates_mocked_structured_response(tmp_path, monkeypat
         calls.append((messages, config))
         return json.dumps(_payload())
 
-    monkeypatch.setenv("EXTRACTOR_LLM_PROVIDER", "test-provider")
-    monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "test-model")
+    monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "gemini-test-model")
     monkeypatch.setenv("EXTRACTOR_LLM_API_KEY", "test-key")
     monkeypatch.setattr(extractor, "_call_llm", fake_call)
 
@@ -98,14 +97,13 @@ def test_extract_policy_validates_mocked_structured_response(tmp_path, monkeypat
     }
     assert result["flags"] == ["mfg_year_invalid", "fuel_not_stated"]
     assert len(calls) == 1
-    assert calls[0][1].model == "test-provider/test-model"
+    assert calls[0][1].model == "gemini-test-model"
     assert "POLICY PAGE 1" in calls[0][0][1]["content"][0]["text"]
 
 
 def test_extract_policy_accepts_in_memory_pdf(tmp_path, monkeypatch):
     pdf_path = _policy_pdf(tmp_path / "policy.pdf")
-    monkeypatch.setenv("EXTRACTOR_LLM_PROVIDER", "test-provider")
-    monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "test-model")
+    monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "gemini-test-model")
     monkeypatch.setattr(
         extractor,
         "_call_llm",
@@ -120,27 +118,93 @@ def test_extract_policy_accepts_in_memory_pdf(tmp_path, monkeypatch):
 def test_llm_config_loads_root_env_without_overriding_process_environment(tmp_path, monkeypatch):
     env_file = tmp_path / ".env"
     env_file.write_text(
-        "EXTRACTOR_LLM_PROVIDER=dotenv-provider\n"
-        "EXTRACTOR_LLM_MODEL=dotenv-model\n"
+        "GEMINI_MODEL=dotenv-model\n"
         "EXTRACTOR_LLM_API_KEY=dotenv-key\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(extractor, "PROJECT_ROOT", tmp_path)
     for name in (
-        "EXTRACTOR_LLM_PROVIDER",
         "EXTRACTOR_LLM_MODEL",
         "EXTRACTOR_LLM_API_KEY",
+        "GEMINI_MODEL",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
         "LLM_MODEL",
         "LLM_API_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
 
     dotenv_config = extractor._load_config()
-    assert dotenv_config.model == "dotenv-provider/dotenv-model"
+    assert dotenv_config.model == "dotenv-model"
     assert dotenv_config.api_key == "dotenv-key"
 
     monkeypatch.setenv("EXTRACTOR_LLM_API_KEY", "platform-key")
     assert extractor._load_config().api_key == "platform-key"
+    env_file.write_text("GEMINI_MODEL=dotenv-model\n", encoding="utf-8")
+    monkeypatch.delenv("EXTRACTOR_LLM_API_KEY")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-platform-key")
+    assert extractor._load_config().api_key == "gemini-platform-key"
+    assert extractor._load_config().model == "dotenv-model"
+
+
+def test_call_llm_uses_gemini_structured_output_and_image_parts(monkeypatch):
+    from google import genai
+
+    calls = {}
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            calls.update(kwargs)
+            return "response"
+
+    class FakeClient:
+        def __init__(self, *, api_key):
+            calls["api_key"] = api_key
+            self.models = FakeModels()
+
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    page_image = "data:image/png;base64,aGVsbG8="
+    response = extractor._call_llm(
+        [
+            {"role": "system", "content": "Extract facts."},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Policy page"},
+                    {"type": "image_url", "image_url": {"url": page_image}},
+                ],
+            },
+        ],
+        extractor._LLMConfig(model="gemini-test-model", api_key="gemini-key"),
+    )
+
+    assert response == "response"
+    assert calls["api_key"] == "gemini-key"
+    assert calls["model"] == "gemini-test-model"
+    assert calls["config"].temperature == 0
+    assert calls["config"].response_mime_type == "application/json"
+    assert calls["config"].response_schema is extractor.ExtractionResponse
+    assert calls["config"].system_instruction == "Extract facts."
+    assert calls["contents"].parts[0].text == "Policy page"
+    assert calls["contents"].parts[1].inline_data.data == b"hello"
+
+
+def test_gemini_response_schema_supports_is_brand_new_literal():
+    from google.genai import _transformers
+
+    schema = extractor.ExtractionResponse.model_json_schema()
+    definitions = schema.pop("$defs", {})
+    _transformers.process_schema(schema, client=None, defs=definitions)
+
+    brand_new_schema = schema["properties"]["facts"]["properties"]["is_brand_new"]
+    assert brand_new_schema["type"] == "boolean"
+    with pytest.raises(ValueError, match="is_brand_new must be true or null"):
+        extractor.Facts.model_validate(
+            {
+                **_payload()["facts"],
+                "is_brand_new": False,
+            }
+        )
 
 
 def test_invalid_mocked_response_is_retried_once(tmp_path, monkeypatch):
@@ -154,8 +218,7 @@ def test_invalid_mocked_response_is_retried_once(tmp_path, monkeypatch):
         messages.append(prompt)
         return responses.pop(0)
 
-    monkeypatch.setenv("EXTRACTOR_LLM_PROVIDER", "test-provider")
-    monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "test-model")
+    monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "gemini-test-model")
     monkeypatch.setattr(extractor, "_call_llm", fake_call)
 
     result = extractor.extract_policy(pdf_path)
@@ -163,6 +226,42 @@ def test_invalid_mocked_response_is_retried_once(tmp_path, monkeypatch):
     assert result["facts"]["insurer"] == "Example Test Insurance Ltd"
     assert len(messages) == 2
     assert "failed schema validation" in messages[1][1]["content"][-1]["text"]
+
+
+def test_invalid_gemini_response_is_logged_with_validation_details(tmp_path, monkeypatch, caplog):
+    pdf_path = _policy_pdf(tmp_path / "policy.pdf")
+    invalid = _payload()
+    invalid["evidence"].pop("insurer")
+    monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "gemini-test-model")
+    monkeypatch.setenv("EXTRACTOR_LOG_LLM_RESPONSE", "true")
+    monkeypatch.setattr(extractor, "_call_llm", lambda messages, config: json.dumps(invalid))
+
+    with pytest.raises(extractor.ExtractionError, match="failed schema/evidence validation"):
+        extractor.extract_policy(pdf_path)
+
+    logs = caplog.text
+    assert "Gemini response failed schema/evidence validation" in logs
+    assert "attempt 1/2" in logs
+    assert "response=" in logs
+    assert "Example Test Insurance Ltd" in logs
+    assert "Traceback" in logs
+
+
+def test_gemini_request_exception_is_logged_as_provider_failure(tmp_path, monkeypatch, caplog):
+    pdf_path = _policy_pdf(tmp_path / "policy.pdf")
+    monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "gemini-test-model")
+
+    def fail_request(messages, config):
+        raise RuntimeError("Gemini service unavailable")
+
+    monkeypatch.setattr(extractor, "_call_llm", fail_request)
+
+    with pytest.raises(extractor.ExtractionError, match="Gemini API request failed"):
+        extractor.extract_policy(pdf_path)
+
+    assert "Gemini API request failed (model=gemini-test-model, attempt=1/2)" in caplog.text
+    assert "Gemini service unavailable" in caplog.text
+    assert "Traceback" in caplog.text
 
 
 def test_image_only_pdf_page_is_rendered_for_vision(tmp_path):
@@ -235,11 +334,11 @@ def _expected_facts(name: str) -> dict:
 
 @pytest.mark.parametrize("name", tuple(_POLICY_TYPES))
 def test_real_policy_pdfs_when_configured(name):
-    if not (
-        os.getenv("EXTRACTOR_LLM_API_KEY")
-        or os.getenv("LLM_API_KEY")
+    if not any(
+        os.getenv(name)
+        for name in ("EXTRACTOR_LLM_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY")
     ):
-        pytest.skip("Set LLM_API_KEY to run real-provider extraction tests.")
+        pytest.skip("Set GEMINI_API_KEY to run real Gemini extraction tests.")
 
     configured_path = os.getenv(f"EXTRACTOR_SAMPLE_{name.upper()}_PDF")
     pdf_path = Path(configured_path) if configured_path else _SAMPLES_DIR / f"{name}.pdf"

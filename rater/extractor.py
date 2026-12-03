@@ -60,7 +60,7 @@ class Facts(_Schema):
     policy_end: str | None
     ncb_percent: float | None
     previous_ncb_percent: float | None
-    is_brand_new: Literal[True] | None
+    is_brand_new: bool | None
     addons: list[str]
     premium: Premium
 
@@ -69,6 +69,13 @@ class Facts(_Schema):
     def validate_policy_date(cls, value: str | None) -> str | None:
         if value is not None:
             date.fromisoformat(value)
+        return value
+
+    @field_validator("is_brand_new")
+    @classmethod
+    def only_true_or_null(cls, value: bool | None) -> bool | None:
+        if value is False:
+            raise ValueError("is_brand_new must be true or null.")
         return value
 
 
@@ -120,8 +127,6 @@ class ExtractionResponse(_Schema):
             flags.append("fuel_not_stated")
         payload["flags"] = flags
         return payload
-
-    
     @model_validator(mode="after")
     def validate_evidence_coverage(self):
         expected: set[str] = set()
@@ -155,7 +160,6 @@ class ExtractionResponse(_Schema):
                 f"Evidence keys mismatch; missing={sorted(missing)}, "
                 f"unexpected={sorted(unexpected)}"
             )
-
         return self
 
 
@@ -168,10 +172,8 @@ class _Page:
 
 @dataclass(frozen=True)
 class _LLMConfig:
-    provider: str
     model: str
     api_key: str | None
-    api_base: str | None
 
 
 _SYSTEM_PROMPT = """You extract facts from motor insurance policy PDFs. Return only data matching the
@@ -214,36 +216,22 @@ year. The pages are labelled with their page numbers; preserve those numbers in 
 
 def _load_config() -> _LLMConfig:
     load_dotenv(PROJECT_ROOT / ".env", override=False)
-    provider = os.getenv("EXTRACTOR_LLM_PROVIDER", "").strip()
     model = (
         os.getenv("EXTRACTOR_LLM_MODEL")
-        or os.getenv("LLM_MODEL", "")
+        or os.getenv("GEMINI_MODEL")
+        or "gemini-2.5-flash"
     ).strip()
-    api_key = os.getenv("EXTRACTOR_LLM_API_KEY") or os.getenv("LLM_API_KEY")
-    api_base = os.getenv("EXTRACTOR_LLM_BASE_URL") or os.getenv("LLM_API_BASE")
-    if not model:
-        raise ExtractionError(
-            "Set LLM_MODEL before extraction."
-        )
-
     if "/" in model:
-        model_provider, model_name = model.split("/", 1)
-        if provider and model_provider.lower() != provider.lower():
-            raise ExtractionError(
-                "EXTRACTOR_LLM_MODEL provider prefix must match EXTRACTOR_LLM_PROVIDER."
-            )
-        provider = provider or model_provider
-        model = model_name
-    elif not provider:
-        raise ExtractionError(
-            "Set EXTRACTOR_LLM_PROVIDER or use a provider/model value for LLM_MODEL."
-        )
+        raise ExtractionError("EXTRACTOR_LLM_MODEL must be a Gemini model name without a provider prefix.")
 
     return _LLMConfig(
-        provider=provider,
-        model=f"{provider}/{model}",
-        api_key=api_key or None,
-        api_base=api_base or None,
+        model=model,
+        api_key=(
+            os.getenv("EXTRACTOR_LLM_API_KEY")
+            or os.getenv("GEMINI_API_KEY")
+            or os.getenv("GOOGLE_API_KEY")
+            or None
+        ),
     )
 
 
@@ -298,46 +286,53 @@ def _messages(pages: list[_Page], correction: str | None = None) -> list[dict]:
 
 
 def _call_llm(messages: list[dict], config: _LLMConfig):
-    from litellm import completion
+    from google import genai
+    from google.genai import types
 
-    options = {
-        "model": config.model,
-        "messages": messages,
-        "response_format": ExtractionResponse,
-        "temperature": 0,
-    }
-    if config.api_key:
-        options["api_key"] = config.api_key
-    if config.api_base:
-        options["api_base"] = config.api_base
-    return completion(**options)
+    system_instruction = next(
+        message["content"] for message in messages if message["role"] == "system"
+    )
+    user_message = next(
+        message["content"] for message in messages if message["role"] == "user"
+    )
+    parts = []
+    for item in user_message:
+        if item["type"] == "text":
+            parts.append(types.Part.from_text(text=item["text"]))
+            continue
+
+        image_uri = item["image_url"]["url"]
+        header, encoded = image_uri.split(",", 1)
+        mime_type = header.removeprefix("data:").split(";", 1)[0]
+        parts.append(
+            types.Part.from_bytes(
+                data=base64.b64decode(encoded),
+                mime_type=mime_type,
+            )
+        )
+
+    client = genai.Client(api_key=config.api_key)
+    return client.models.generate_content(
+        model=config.model,
+        contents=types.Content(role="user", parts=parts),
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            temperature=0,
+            response_mime_type="application/json",
+            response_schema=ExtractionResponse,
+        ),
+    )
 
 
 def _response_content(response):
     if isinstance(response, str):
         return response
     if isinstance(response, dict):
-        choices = response["choices"]
-        message = choices[0]["message"]
-        parsed = message.get("parsed")
-        content = message.get("content")
+        content = response.get("text")
     else:
-        message = response.choices[0].message
-        parsed = getattr(message, "parsed", None)
-        content = message.content
-
-    if parsed is not None:
-        return parsed
-    if isinstance(content, str):
+        content = getattr(response, "text", None)
+    if isinstance(content, str) and content:
         return content
-    if isinstance(content, list):
-        text = "".join(
-            part.get("text", "")
-            for part in content
-            if isinstance(part, dict) and part.get("type") == "text"
-        )
-        if text:
-            return text
     raise ValueError("The LLM response did not contain structured JSON.")
 
 
@@ -401,36 +396,54 @@ def extract_policy(pdf_path: str | os.PathLike[str] | BinaryIO) -> dict:
         raise TypeError("PDF input must be a filesystem path or a seekable binary stream.")
     else:
         pdf_path.seek(0)
-    config = _load_config()
-    pages = _read_pages(pdf_path)
+    try:
+        config = _load_config()
+    except Exception:
+        logger.exception("Extractor configuration failed.")
+        raise
+    try:
+        pages = _read_pages(pdf_path)
+    except Exception:
+        logger.exception("Policy PDF reading or page rendering failed.")
+        raise
     correction = None
 
     for attempt in range(2):
-        response = _call_llm(_messages(pages, correction), config)
+        attempt_number = attempt + 1
+        try:
+            response = _call_llm(_messages(pages, correction), config)
+        except Exception as error:
+            logger.exception(
+                "Gemini API request failed (model=%s, attempt=%s/2).",
+                config.model,
+                attempt_number,
+            )
+            raise ExtractionError(
+                f"Gemini API request failed ({type(error).__name__})."
+            ) from error
         try:
             result = _validate_response(response, len(pages))
             return result.model_dump(mode="json")
         except (ValidationError, ValueError, TypeError, KeyError, AttributeError) as error:
-            attempt_number = attempt + 1
             summary = _validation_summary(error)
             log_message = (
-                "LLM extraction response failed validation "
+                "Gemini response failed schema/evidence validation "
                 f"(attempt {attempt_number}/2, model={config.model}): {summary}"
             )
-            if os.getenv("EXTRACTOR_LOG_LLM_RESPONSE", "").strip().lower() in {
-                "1",
-                "true",
-                "yes",
-                "on",
+            if os.getenv("EXTRACTOR_LOG_LLM_RESPONSE", "true").strip().lower() not in {
+                "0",
+                "false",
+                "no",
+                "off",
             }:
                 log_message += f"; response={_debug_response(response)}"
 
             if attempt_number == 2:
-                logger.error(log_message)
+                logger.exception(log_message)
                 raise ExtractionError(
                     "The LLM response failed schema/evidence validation after one retry."
                 ) from error
-            logger.warning("%s; retrying once.", log_message)
+            logger.warning("%s; retrying once.", log_message, exc_info=True)
             correction = str(error)
 
     raise ExtractionError("Policy extraction ended without a validated response.")
