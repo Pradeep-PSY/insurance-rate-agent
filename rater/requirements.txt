@@ -1,7 +1,7 @@
 openpyxl
 pyyaml
 pytest
-litellm
+google-genai>=1.0
 pdfplumber
 pydantic>=2
 PyMuPDF

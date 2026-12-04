@@ -42,9 +42,16 @@ def process_analysis(analysis_id: str) -> None:
             extract, resolve = load_rater_components(settings.raters_root)
             extraction = extract(BytesIO(pdf_data))
             facts = extraction["facts"]
+            evidence = {
+                item["field"]: {
+                    "page": item["page"],
+                    "text": item["text"],
+                }
+                for item in extraction["evidence"]
+            }
             result = resolve(facts, str(settings.raters_root))
             analysis.facts = facts
-            analysis.evidence = extraction["evidence"]
+            analysis.evidence = evidence
             analysis.flags = extraction["flags"]
             analysis.result = result
             analysis.status = result["status"]
