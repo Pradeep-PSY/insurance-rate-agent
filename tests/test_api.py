@@ -90,8 +90,17 @@ def test_upload_runs_extractor_and_resolver_and_persists_result(client, monkeypa
     stored = {}
     extraction = {
         "facts": {"insurer": "Example Insurance", "fuel": "Petrol"},
-        "evidence": {"insurer": {"page": 1, "text": "Example Insurance"}},
+        "evidence": [
+            {
+                "field": "insurer",
+                "page": 1,
+                "text": "Example Insurance",
+            }
+        ],
         "flags": [],
+    }
+    expected_evidence = {
+        "insurer": {"page": 1, "text": "Example Insurance"},
     }
     expected_result = {
         "status": "resolved",
@@ -131,7 +140,7 @@ def test_upload_runs_extractor_and_resolver_and_persists_result(client, monkeypa
     detail = client.get(f"/analyses/{upload.json()['analysis_id']}").json()
     assert detail["status"] == "resolved"
     assert detail["facts"] == extraction["facts"]
-    assert detail["evidence"] == extraction["evidence"]
+    assert detail["evidence"] == expected_evidence
     assert detail["result"] == expected_result
     assert detail["pdf_sha256"] == sha256(pdf).hexdigest()
 

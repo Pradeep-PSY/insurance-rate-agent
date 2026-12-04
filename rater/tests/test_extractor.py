@@ -56,20 +56,13 @@ def _payload() -> dict:
                 "final_premium": None,
             },
         },
-        "evidence": {
-            "insurer": {
+        "evidence": [
+            {
+                "field": "insurer",
                 "page": 1,
                 "text": "Insurer: Example Test Insurance Ltd",
             },
-            "addons": {
-                "page": 1,
-                "text": "No optional add-ons selected",
-            },
-            "mfg_year": {
-                "page": 1,
-                "text": "Manufacturing date: 0001-01-01",
-            },
-        },
+        ],
         "flags": [],
     }
 
@@ -91,10 +84,14 @@ def test_extract_policy_validates_mocked_structured_response(tmp_path, monkeypat
     assert result["facts"]["insurer"] == "Example Test Insurance Ltd"
     assert result["facts"]["mfg_year"] is None
     assert result["facts"]["premium"] == _payload()["facts"]["premium"]
-    assert result["evidence"]["insurer"] == {
+    assert {
+        entry["field"]: {"page": entry["page"], "text": entry["text"]}
+        for entry in result["evidence"]
+    }["insurer"] == {
         "page": 1,
         "text": "Insurer: Example Test Insurance Ltd",
     }
+    assert isinstance(result["evidence"], list)
     assert result["flags"] == ["mfg_year_invalid", "fuel_not_stated"]
     assert len(calls) == 1
     assert calls[0][1].model == "gemini-test-model"
@@ -198,6 +195,11 @@ def test_gemini_response_schema_supports_is_brand_new_literal():
 
     brand_new_schema = schema["properties"]["facts"]["properties"]["is_brand_new"]
     assert brand_new_schema["type"] == "boolean"
+    flag_schema = schema["properties"]["flags"]["items"]
+    assert {item.get("type") for item in flag_schema["anyOf"]} == {
+        "string",
+        "object",
+    }
     with pytest.raises(ValueError, match="is_brand_new must be true or null"):
         extractor.Facts.model_validate(
             {
@@ -207,10 +209,63 @@ def test_gemini_response_schema_supports_is_brand_new_literal():
         )
 
 
+def test_missing_evidence_adds_flag_without_rejecting_extraction(tmp_path, monkeypatch):
+    pdf_path = _policy_pdf(tmp_path / "policy.pdf")
+    payload = _payload()
+    payload["evidence"] = [
+        item for item in payload["evidence"] if item["field"] != "insurer"
+    ]
+    calls = []
+
+    def fake_call(messages, config):
+        calls.append(messages)
+        return json.dumps(payload)
+
+    monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "gemini-test-model")
+    monkeypatch.setattr(extractor, "_call_llm", fake_call)
+
+    result = extractor.extract_policy(pdf_path)
+
+    assert len(calls) == 1
+    assert result["facts"]["insurer"] == "Example Test Insurance Ltd"
+    assert {
+        "type": "missing_evidence",
+        "fields": ["insurer"],
+    } in result["flags"]
+
+
+@pytest.mark.parametrize(
+    "bad_evidence",
+    [
+        {"field": "unknown_field", "page": 1, "text": "unsupported"},
+        {"field": "insurer", "page": 1, "text": "duplicate"},
+    ],
+)
+def test_unknown_or_duplicate_evidence_still_fails(bad_evidence):
+    payload = _payload()
+    payload["evidence"].append(bad_evidence)
+
+    with pytest.raises(ValueError, match="Evidence fields mismatch"):
+        extractor.ExtractionResponse.model_validate(payload)
+
+
+def test_extraction_schema_ignores_extra_fields():
+    payload = _payload()
+    payload["unexpected"] = "ignored"
+    payload["facts"]["unexpected"] = "ignored"
+    payload["evidence"][0]["unexpected"] = "ignored"
+
+    result = extractor.ExtractionResponse.model_validate(payload)
+
+    assert result.facts.insurer == "Example Test Insurance Ltd"
+
+
 def test_invalid_mocked_response_is_retried_once(tmp_path, monkeypatch):
     pdf_path = _policy_pdf(tmp_path / "policy.pdf")
     invalid = _payload()
-    invalid["evidence"].pop("insurer")
+    invalid["evidence"].append(
+        {"field": "unknown_field", "page": 1, "text": "unsupported"}
+    )
     responses = [json.dumps(invalid), json.dumps(_payload())]
     messages = []
 
@@ -231,7 +286,9 @@ def test_invalid_mocked_response_is_retried_once(tmp_path, monkeypatch):
 def test_invalid_gemini_response_is_logged_with_validation_details(tmp_path, monkeypatch, caplog):
     pdf_path = _policy_pdf(tmp_path / "policy.pdf")
     invalid = _payload()
-    invalid["evidence"].pop("insurer")
+    invalid["evidence"].append(
+        {"field": "unknown_field", "page": 1, "text": "unsupported"}
+    )
     monkeypatch.setenv("EXTRACTOR_LLM_MODEL", "gemini-test-model")
     monkeypatch.setenv("EXTRACTOR_LOG_LLM_RESPONSE", "true")
     monkeypatch.setattr(extractor, "_call_llm", lambda messages, config: json.dumps(invalid))
@@ -356,9 +413,10 @@ def test_real_policy_pdfs_when_configured(name):
     }
     assert expected_flags[name].issubset(result["flags"])
     for field, value in result["facts"].items():
+        evidence_fields = {item["field"] for item in result["evidence"]}
         if field == "premium":
             for premium_field, premium_value in value.items():
                 if premium_value is not None:
-                    assert f"premium.{premium_field}" in result["evidence"]
+                    assert f"premium.{premium_field}" in evidence_fields
         elif value is not None:
-            assert field in result["evidence"]
+            assert field in evidence_fields

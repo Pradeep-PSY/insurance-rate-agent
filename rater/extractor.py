@@ -14,7 +14,7 @@ from typing import BinaryIO, Literal
 
 import pdfplumber
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ class ExtractionError(RuntimeError):
 
 
 class _Schema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    pass
 
 
 class Premium(_Schema):
@@ -80,14 +80,20 @@ class Facts(_Schema):
 
 
 class Evidence(_Schema):
+    field: str = Field(min_length=1)
     page: int = Field(ge=1)
     text: str = Field(min_length=1, max_length=500)
 
 
+class MissingEvidenceFlag(_Schema):
+    type: Literal["missing_evidence"]
+    fields: list[str]
+
+
 class ExtractionResponse(_Schema):
     facts: Facts
-    evidence: dict[str, Evidence]
-    flags: list[str]
+    evidence: list[Evidence]
+    flags: list[str | MissingEvidenceFlag]
 
     @model_validator(mode="before")
     @classmethod
@@ -147,19 +153,34 @@ class ExtractionResponse(_Schema):
 
                 expected.add(field_name)
 
-        allowed = set(Facts.model_fields)
-        allowed.update(
-            f"premium.{name}" for name in Premium.model_fields
-        )
+        derived_fields = {"vehicle_class"}
+        evidence_fields = [item.field for item in self.evidence]
+        evidence_field_set = set(evidence_fields)
+        unexpected = evidence_field_set - expected
+        duplicates = {
+            field_name
+            for field_name in evidence_field_set
+            if evidence_fields.count(field_name) > 1
+        }
+        missing = expected - evidence_field_set - derived_fields
 
-        missing = expected - self.evidence.keys()
-        unexpected = self.evidence.keys() - allowed
-
-        if missing or unexpected:
+        if unexpected or duplicates:
             raise ValueError(
-                f"Evidence keys mismatch; missing={sorted(missing)}, "
-                f"unexpected={sorted(unexpected)}"
+                f"Evidence fields mismatch; missing={sorted(missing)}, "
+                f"unexpected={sorted(unexpected)}, duplicates={sorted(duplicates)}"
             )
+        if missing:
+            missing_flag = MissingEvidenceFlag(
+                type="missing_evidence",
+                fields=sorted(missing),
+            )
+            if not any(
+                isinstance(flag, MissingEvidenceFlag)
+                and flag.type == missing_flag.type
+                and flag.fields == missing_flag.fields
+                for flag in self.flags
+            ):
+                self.flags.append(missing_flag)
         return self
 
 
@@ -192,21 +213,27 @@ location as its printed label, not a code. Extract engine capacity only in cc; u
 Years must be four-digit years. Invalid/placeholder dates such as 0001-01-01 are invalid manufacture
 years. Extract dates as YYYY-MM-DD and omit times.
 
+vehicle_class is derived from the policy context and does not require a separate evidence entry.
+
 ncb_percent is the NCB applied to this policy's premium, not an NCB printed for the prior policy.
 previous_ncb_percent is the prior-policy NCB. is_brand_new may be true only when this policy
 explicitly states a new vehicle or new business; otherwise use null. List only opted add-ons, not
 those marked No, NA, or zero. Extract GST as IGST or the total of CGST and SGST. In standalone TP,
 OD premium fields are null.
 
-For every non-null fact, provide evidence keyed by its fact name.
+For every non-null fact, provide one entry in the evidence array with the exact fact name
+in "field", plus its page number and exact short quotation. Each entry has this shape:
+{"field": "insurer", "page": 1, "text": "Insurer: Example Insurance Ltd"}.
+Flags are string labels. Do not generate a missing_evidence flag; the validator adds that
+flag when needed.
 
 For addons:
 - Include only explicitly opted-in add-ons.
 - If no add-ons are opted in, return an empty list [].
 - Empty addons lists do not require an evidence entry.
 - For non-empty addons lists, provide supporting evidence.
-For premium fields use keys such
-as premium.od_net. All premium evidence keys MUST use the "premium." prefix. Evidence must give the 1-based page number and a short exact quotation from that
+For premium fields use field names such as premium.od_net. All premium evidence "field" values
+for premium details MUST use the "premium." prefix. Evidence must give the 1-based page number and a short exact quotation from that
 page (for scanned pages, transcribe the visible PDF text exactly). Do not cite de-identified
 placeholders such as [EMAIL REMOVED] or [PHONE REMOVED], watermarks, or advertisements. If a fact
 conflicts across pages, use the schedule value and add conflicting_<field> to flags. Add
@@ -346,7 +373,7 @@ def _validate_response(response, page_count: int) -> ExtractionResponse:
         result = ExtractionResponse.model_validate(content)
 
     invalid_pages = sorted(
-        {item.page for item in result.evidence.values() if item.page > page_count}
+        {item.page for item in result.evidence if item.page > page_count}
     )
     if invalid_pages:
         raise ValueError(

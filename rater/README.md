@@ -27,7 +27,11 @@ From Python: `from raterkit import resolve; result = resolve(facts_dict)`.
 
 `extractor.py` reads each PDF page with `pdfplumber`; pages without a usable text layer are rendered
 at 130 dpi and sent to the configured vision-capable LLM. It returns `facts`, page-level `evidence`,
-and `flags`. It does not import `raterkit` or calculate rates/business type.
+and `flags`. Evidence is returned as a list of `{field, page, text}` objects; the backend converts it
+to a field-keyed object before saving. Missing evidence is reported as a
+`{"type": "missing_evidence", "fields": [...]}` flag rather than failing extraction; unknown or
+duplicate evidence fields still fail validation. It does not import `raterkit` or calculate
+rates/business type.
 
 The extractor uses Google's Gemini SDK. Configure the Gemini API key and model through environment
 variables (credentials are never stored in the source). When run from the project, the extractor
